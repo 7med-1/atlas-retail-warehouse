@@ -40,11 +40,58 @@ The [fact table](warehouse/models/marts/fait_ventes.sql) stores one accepted rec
 
 ## Run locally
 
-Requirements are Docker Compose v2, Bash and the six Atlas source files. The original course data includes customer records and is excluded from this repository. See the [input specification](docs/inputs.md) for column names and formats.
+To reproduce the dashboard above, you need **the six original Atlas course files**. They contain customer records and are excluded from GitHub. The [input specification](docs/inputs.md) lists the required headers, separators and date formats. A different dataset will produce different figures and may fail the snapshot tests.
 
-1. Place the six files in `data/` at the project root.
-2. Copy `.env.example` to `.env` and set both passwords before the first start.
-3. Run the following commands from the project root.
+### 1. Clone the project
+
+Use Git, Bash and Docker Compose v2. On Windows, run the commands in WSL with Docker Desktop running. Python and dbt run inside Docker. The first build needs internet access.
+
+```bash
+git clone https://github.com/7med-1/atlas-retail-warehouse.git
+cd atlas-retail-warehouse
+docker compose version
+mkdir -p data
+```
+
+Copy the original files into the new directory. Keep the following names and capitalization.
+
+```text
+data/
+├── clients.csv
+├── familles.csv
+├── magasins.csv
+├── produits.csv
+├── ventes_2024.csv
+└── ventes_2025.csv
+```
+
+### 2. Create the local environment file
+
+From the repository root, copy the [template](.env.example) once. This command preserves an existing configuration.
+
+```bash
+cp -n .env.example .env
+```
+
+Open `.env` in your editor. Fill in both blank passwords with different values before starting Docker. To generate them, run `openssl rand -hex 24` twice and paste one result into each blank field. Git ignores the local file.
+
+```dotenv
+POSTGRES_PASSWORD=
+METABASE_DB_PASSWORD=
+POSTGRES_PORT=5431
+COMPOSE_PROJECT_NAME=atlas_retail
+```
+
+| Variable | Purpose |
+|---|---|
+| `POSTGRES_PASSWORD` | Password for `atlas_user` in the warehouse. Use this when connecting Metabase to Atlas. |
+| `METABASE_DB_PASSWORD` | Password for the internal database where Metabase stores accounts and dashboards. |
+| `POSTGRES_PORT` | Host port. Change it if another service uses 5431. |
+| `COMPOSE_PROJECT_NAME` | Selects the project's containers and volumes. Keep your existing value when resuming a previous installation. |
+
+PostgreSQL sets the role passwords when it initializes an empty volume. Editing the file later does not update existing database roles. Keep the original credentials when reusing a volume.
+
+### 3. Build and verify
 
 ```bash
 docker compose --profile etl config --quiet
@@ -52,21 +99,25 @@ bash run.sh
 docker compose ps
 ```
 
-The [runner](run.sh) starts PostgreSQL and Metabase, loads the snapshot, runs dbt models and tests, generates documentation and prints the reconciliation totals. Repeating it replaces the raw snapshot. Row IDs depend on file order and dimension IDs depend on sorted source codes. Rebuild the complete snapshot together.
+The [runner](run.sh) starts PostgreSQL and Metabase, loads the six files, runs dbt and generates documentation. A successful build shows **10 models and 29 tests** with zero errors. The final table should show 13 stores, 162 products, 2,601 customer records, 731 dates, 418,611 accepted lines and 342 rejects.
 
-| Service | Address |
+The ETL container exits after each build. PostgreSQL and Metabase stay running. Continue to [Recreate the dashboard](#recreate-the-dashboard) once Metabase finishes starting.
+
+### 4. Resume or refresh
+
+| Command | Effect |
 |---|---|
-| Metabase | http://localhost:3002 |
-| PostgreSQL from the host | 127.0.0.1:5431 by default |
-| PostgreSQL from Metabase | Host `postgres`, port `5432`, database `atlas`, schema `atlas_dbt` |
+| `docker compose stop` | Stop services and retain their volumes. |
+| `docker compose up -d postgres metabase` | Resume the saved warehouse and dashboard without loading files. |
+| `bash run.sh` | Replace the raw snapshot and rebuild all models and tests. |
 
-After the first build, serve the dbt lineage graph at http://localhost:8080 with the following command.
+Source row IDs depend on file order and dimension IDs depend on sorted source codes. Refresh the entire snapshot together.
+
+To explore the dbt lineage graph, run the following command and open http://localhost:8080. Press Ctrl+C when finished.
 
 ```bash
 docker compose run --rm --service-ports etl python -m http.server 8080 --directory target
 ```
-
-Use `docker compose stop` to pause the services. Named volumes retain database state and Metabase settings.
 
 ## Data checks
 
@@ -82,7 +133,26 @@ The 29 dbt checks include [key and relationship tests](warehouse/models/schema.y
 
 ## Recreate the dashboard
 
-After Metabase setup, connect to the warehouse with a role that can read `atlas_dbt`. Save each [SQL file](metabase/queries) as a question and arrange the cards in three rows. The dashboard combines both years except for the monthly comparison. Percentage queries already return values on a 0–100 scale.
+1. Open [Metabase](http://localhost:3002) and create your administrator account. Choose a separate web login password. If the page is still starting, check `docker compose logs --tail=30 metabase`.
+2. Add a PostgreSQL connection during setup or through **Admin settings → Databases → Add a database**.
+
+| Field | Value |
+|---|---|
+| Display name | Atlas Data Warehouse |
+| Host | `postgres` |
+| Port | `5432` |
+| Database | `atlas` |
+| Username | `atlas_user` |
+| Password | The value of `POSTGRES_PASSWORD` in your local `.env` |
+| Schema to browse | `atlas_dbt` |
+
+Metabase connects through the Docker network. A desktop SQL client uses `127.0.0.1` and the host port from `.env`.
+
+3. Open **New → SQL query**, select **Atlas Data Warehouse** and run `SELECT * FROM atlas_dbt.controle;`. Compare the result with the totals printed by the runner.
+4. Create a dashboard named **Atlas — Tableau de bord des ventes**. The build creates the warehouse tables. The dashboard is assembled manually on a fresh installation.
+5. Run each of the [ten SQL files](metabase/queries) separately, choose the visualization below, save the question and add it to the dashboard. The first card should show **11,109,754.46 MAD**.
+
+The dashboard combines both years except for the monthly comparison. Use a percent suffix for rates because the queries already return values on a 0–100 scale.
 
 | Row | Questions | Visualization |
 |---|---|---|
