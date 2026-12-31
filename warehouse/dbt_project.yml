@@ -1,0 +1,13 @@
+name: atlas
+version: '1.0'
+profile: atlas
+models:
+  atlas:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table
+    quality:
+      +materialized: view

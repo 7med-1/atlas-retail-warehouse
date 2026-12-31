@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!etl/
+!etl/requirements.txt
+!etl/main.py
+!warehouse/
+!warehouse/dbt_project.yml
+!warehouse/profiles.yml
+!warehouse/models/**
+!warehouse/tests/**

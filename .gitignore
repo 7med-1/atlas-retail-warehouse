@@ -1,0 +1,24 @@
+# Local inputs and credentials
+.env
+.env.*
+!.env.example
+/data/
+*.csv
+*.dump
+*.pem
+
+# Local presentation and working captures
+/presentation
+[Pp]resentation*.md
+*.pptx
+*.pdf
+
+# Python and dbt
+.venv/
+__pycache__/
+*.pyc
+warehouse/target/
+warehouse/logs/
+warehouse/dbt_packages/
+warehouse/.user.yml
+.DS_Store

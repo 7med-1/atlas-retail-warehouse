@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: atlas_raw
+    tables:
+      - name: magasins
+      - name: produits
+      - name: familles
+      - name: clients
+      - name: ventes_2024
+      - name: ventes_2025
